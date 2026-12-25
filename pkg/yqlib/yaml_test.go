@@ -198,6 +198,26 @@ func TestYamlFormatScenarios(t *testing.T) {
 	}
 }
 
+func TestYamlDecoderInlineDocumentMarkers(t *testing.T) {
+	for _, tc := range []struct{ input, want string }{
+		{"--- --- 123\n", "--- 123"},
+		{"--- ---", "---"},
+		{"# header\r\n--- ... true\r\n", "... true"},
+	} {
+		decoder := NewYamlDecoder(NewDefaultYamlPreferences())
+		if err := decoder.Init(strings.NewReader(tc.input)); err != nil {
+			t.Fatal(err)
+		}
+		node, err := decoder.Decode()
+		if err != nil {
+			t.Errorf("%q: %v", tc.input, err)
+			continue
+		}
+		test.AssertResultWithContext(t, "!!str", node.Tag, tc.input)
+		test.AssertResultWithContext(t, tc.want, node.Value, tc.input)
+	}
+}
+
 func TestYamlDecoderInitResetsAnchors(t *testing.T) {
 	decoder := NewYamlDecoder(ConfiguredYamlPreferences)
 	err := decoder.Init(strings.NewReader("a: &remember mike\n---\nb: *remember"))

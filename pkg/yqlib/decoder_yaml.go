@@ -17,6 +17,7 @@ var (
 	yamlDirectiveLineRe = regexp.MustCompile(`^\s*%YAML`)
 	separatorLineRe     = regexp.MustCompile(`^\s*---\s*$`)
 	separatorPrefixRe   = regexp.MustCompile(`^\s*---\s+`)
+	inlineMarkerRe      = regexp.MustCompile(`^(---|\.\.\.)([ \t]|$)`)
 )
 
 type yamlDecoder struct {
@@ -88,6 +89,11 @@ func (dec *yamlDecoder) processReadStream(reader *bufio.Reader) (io.Reader, stri
 			}
 			sb.WriteString("$yqDocSeparator$")
 			sb.WriteString(sepNewline)
+			// Moving an inline "---" or "..." to column zero would turn scalar
+			// content into a document marker. Let the parser see the original line.
+			if inlineMarkerRe.MatchString(remainder) {
+				return io.MultiReader(strings.NewReader(line+newline), reader), sb.String(), nil
+			}
 			// push the remainder back onto the reader and continue processing
 			reader = bufio.NewReader(io.MultiReader(strings.NewReader(remainder+newline), reader))
 			if errors.Is(err, io.EOF) && remainder == "" {
